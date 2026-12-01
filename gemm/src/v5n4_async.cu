@@ -10,6 +10,7 @@
 #include <cuda_pipeline.h>
 #include <cuda_runtime.h>
 #include <mma.h>
+#include "helpers.cuh"
 
 using namespace nvcuda;
 
@@ -24,22 +25,6 @@ constexpr int MMA_N_TILES = WN / WMMA_N;
 static_assert(BM % WM == 0, "BM must be a multiple of WM");
 static_assert(BN % WN == 0, "BN must be a multiple of WN");
 static_assert(NUM_THREADS <= 1024, "too many threads per block");
-
-template <class T, int ROWS, int COLS, int NUM_THREADS>
-__device__ void loadTile_async(const T* __restrict__ src, T* __restrict__ dst, int ld, uint tid) {
-    constexpr int VEC = 16/sizeof(T);
-    constexpr int VEC_PER_ROW = COLS / VEC;
-    constexpr int TOTAL_VEC   = ROWS * VEC_PER_ROW;
-
-    #pragma unroll
-      for (int idx = tid; idx < TOTAL_VEC; idx += NUM_THREADS){
-          int row = idx / VEC_PER_ROW;
-          int col = (idx % VEC_PER_ROW) * VEC;
-      __pipeline_memcpy_async(&dst[row * COLS + col],
-         &src[row * ld + col],
-      sizeof(float4));
-  }
-}
 
 template <class Tr>
 __global__ void v5n4_async(const typename Tr::Elem *__restrict__ A,
