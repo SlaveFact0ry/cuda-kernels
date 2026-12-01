@@ -1,4 +1,4 @@
-// v5n6: cp.async pipeline.
+// v5n6: v5n5 + multi-stage cp.async ring buffer (STAGES tiles in flight).
 // FP32 counterpart: v4.
 // STUB: not implemented, launchers return false so bench_tc prints skip.
 

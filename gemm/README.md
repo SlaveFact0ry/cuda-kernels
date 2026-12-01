@@ -182,8 +182,8 @@ mismatch be told apart from a clock-drift mismatch instead of guessed at.
    - **v5n2** 64×64×16 block tile in smem, 16 warps, one fragment each.
    - **v5n3** 128×128 block, 8 warps, warp tile 64×32 (4×2 fragments), 16 B global→smem loads.
    - **v5n4** global→smem tile loads via cp.async (16 B), single buffer.
-   - **v5n5** register double buffer. *(stub)*
-   - **v5n6** cp.async. *(stub)*
+   - **v5n5** smem row padding. *(stub)*
+   - **v5n6** multi-stage cp.async pipeline. *(stub)*
    - **v5s** v4g2p frame + WMMA; **v5m** `ldmatrix` + `mma.sync` instead of WMMA. *(stubs)*
 
 ## Layout

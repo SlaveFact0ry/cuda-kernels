@@ -1,5 +1,5 @@
-// v5n5: double buffer via registers.
-// FP32 counterpart: v4a.
+// v5n5: v5n4 + smem row padding on As and Bs (16 B per row).
+// FP32 counterpart: v4f.
 // STUB: not implemented, launchers return false so bench_tc prints skip.
 
 #include <cuda_bf16.h>
