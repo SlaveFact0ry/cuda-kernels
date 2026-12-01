@@ -1,6 +1,6 @@
 # flash-attn — FlashAttention-2 kernel + profile (planned)
 
-Chapter of [`cuda-kernels`](../README.md). **Planned: August 2026.**
+Chapter of [`cuda-kernels`](../README.md). **Planned.**
 
 Hand-implemented FlashAttention-2 style attention on `sm_86`, built on the
 shared-memory tiling and cp.async pipelining developed in [`../gemm`](../gemm/),

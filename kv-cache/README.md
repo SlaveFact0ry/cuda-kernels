@@ -1,6 +1,6 @@
 # kv-cache — KV cache + speculative decoding profiling (planned)
 
-Chapter of [`cuda-kernels`](../README.md). **Planned: September–October 2026.**
+Chapter of [`cuda-kernels`](../README.md). **Planned.**
 
 Profiling the memory-bound decode phase of autoregressive inference on `sm_86`:
 KV cache access patterns and the kernel-level cost of speculative decoding. This
