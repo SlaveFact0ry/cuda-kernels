@@ -54,18 +54,13 @@ Per-stage analysis: [`../docs/gemm-notes.md`](../docs/gemm-notes.md).
 ## Results (4096³, v5 tensor cores)
 
 `bench_tc`, 1395 MHz, 100 iterations. `%SoL` = GFLOP/s ÷ same-precision cuBLAS
-GFLOP/s; `xFP32` = GFLOP/s ÷ cuBLAS FP32 GFLOP/s. TF32 inputs are FP32 storage
-pre-rounded to TF32; BF16 accumulates in FP32. Rungs v5n4..v5n6, v5s, v5m are
-stubs and print `skip`.
+GFLOP/s; `xFP32` = GFLOP/s ÷ cuBLAS FP32 GFLOP/s. BF16 accumulates in FP32.
+Rungs v5n4..v5n6, v5s, v5m are stubs and print `skip`.
 
 | version | prec | ms | GFLOP/s | %SoL | xFP32 |
 |---|---|--:|--:|--:|--:|
 | cublas_fp32 (SoL) | fp32 | 6.688 | 20549.0 | 100.0 | 1.00 |
-| cublas_tf32 (SoL) | tf32 | 5.364 | 25620.5 | 100.0 | 1.25 |
 | cublas_bf16 (SoL) | bf16 | 2.725 | 50433.3 | 100.0 | 2.45 |
-| v5n1 | tf32 | 14.446 | 9514.0 | 37.1 | 0.46 |
-| v5n2 | tf32 | 12.584 | 10921.8 | 42.6 | 0.53 |
-| v5n3 | tf32 | 14.369 | 9564.7 | 37.3 | 0.47 |
 | v5n1 | bf16 | 10.272 | 13380.3 | 26.5 | 0.65 |
 | v5n2 | bf16 | 9.542 | 14403.2 | 28.6 | 0.70 |
 | v5n3 | bf16 | 4.523 | 30383.6 | 60.2 | 1.48 |
