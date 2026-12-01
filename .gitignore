@@ -25,3 +25,4 @@ __pycache__/
 *.cubin
 *_dump.txt
 gemm/docs/tc/
+gemm/copies/
