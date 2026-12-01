@@ -12,38 +12,13 @@
 #include <cstdio>
 #include "common.cuh"   // CUDA_CHECK
 #include "gemm_tc.h"    // BfLauncher signature, GemmLauncher
+#include "tc_traits.cuh"
 
 using namespace nvcuda;
-
-// ---------------------------------------------------------------------------
-// Precision traits
-// ---------------------------------------------------------------------------
-struct Bf16Traits {
-    using Elem  = __nv_bfloat16;          // storage type of A/B in global memory
-    using FragT = __nv_bfloat16;          // fragment element type
-    static constexpr int MMA_K = 16;      // m16n16k16
-    template <class Frag>
-    __device__ static void convert(Frag&) {}   // nothing to do
-};
-
-struct Tf32Traits {
-    using Elem  = float;                  // TF32 is stored as FP32
-    using FragT = wmma::precision::tf32;
-    static constexpr int MMA_K = 8;       // m16n16k8
-    template <class Frag>
-    __device__ static void convert(Frag& f) {
-        // Element-to-thread mapping is unspecified, but applying the same op to
-        // every element is safe. Inputs are pre-rounded on the host, so this is
-        // an identity op (toggle it off for H6: results must be bit-identical).
-#pragma unroll
-        for (int i = 0; i < f.num_elements; ++i) f.x[i] = wmma::__float_to_tf32(f.x[i]);
-    }
-};
 
 constexpr int WMMA_M = 16, WMMA_N = 16;
 constexpr int BK = 16;                    // k per outer step (fixed for both precisions)
 constexpr int WARPS_M = 2, WARPS_N = 2;   // 4 warps per block -> block covers 32x32 of C
-
 // ---------------------------------------------------------------------------
 // Kernel
 // ---------------------------------------------------------------------------
@@ -65,8 +40,10 @@ __global__ void v5n1_wmma(const typename Tr::Elem* __restrict__ A,
 #pragma unroll                             // keep unroll explicit (lesson from the FP32 ladder)
         for (int kk = 0; kk < BK; kk += Tr::MMA_K) {
             // ldm is in elements: A is row-major with row stride K, B with row stride N.
-            wmma::load_matrix_sync(a, A + (size_t)tile_m * K + (k0 + kk), K);
-            wmma::load_matrix_sync(b, B + (size_t)(k0 + kk) * N + tile_n, N);
+            const typename Tr::Elem* A_ptr = A + (size_t)tile_m * K + (k0 + kk);
+            const typename Tr::Elem* B_ptr = B + (size_t)(k0 + kk) * N + tile_n;
+            wmma::load_matrix_sync(a, A_ptr, K);
+            wmma::load_matrix_sync(b, B_ptr, N);
             Tr::convert(a);
             Tr::convert(b);
             wmma::mma_sync(acc, a, b, acc);

@@ -27,7 +27,7 @@ TC_SRC := src/v0_cublas.cu src/v0_cublas_tc.cu src/v5n1_wmma.cu \
           driver/bench_tc.cu
 
 # headers bench_tc depends on: rebuild when a launcher table or helper changes
-TC_HDR := include/gemm.h include/gemm_tc.h ../common/common.cuh
+TC_HDR := include/gemm.h include/gemm_tc.h ../common/common.cuh include/tc_traits.cuh
 
 bench_tc: $(TC_SRC) $(TC_HDR)
 	$(NVCC) $(NVFLAGS) $(TC_SRC) -o bench_tc $(LDLIBS)
