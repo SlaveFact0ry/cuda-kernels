@@ -9,6 +9,7 @@
 #include "common.cuh"
 #include "gemm_tc.h"
 #include "tc_traits.cuh"
+#include "helpers.cuh"
 
 using namespace nvcuda;
 
@@ -25,33 +26,16 @@ static_assert(BM % WM == 0, "BM must be a multiple of WM");
 static_assert(BN % WN == 0, "BN must be a multiple of WN");
 static_assert(NUM_THREADS <= 1024, "too many threads per block");
 
-template <class T, int ROWS, int COLS, int NUM_THREADS>
-__device__ void loadTile_vec4(const T* __restrict__ src, T* __restrict__ dst, int ld, uint tid) {
-
-      constexpr int VEC = 16/sizeof(T);
-      constexpr int VEC_PER_ROW = COLS / VEC;
-      constexpr int TOTAL_VEC   = ROWS * VEC_PER_ROW;
-      static_assert(COLS % VEC == 0, "COLS must be a multiple of the vector width");
-      #pragma unroll
-      for (int idx = tid; idx < TOTAL_VEC; idx += NUM_THREADS){
-          int row = idx / VEC_PER_ROW;
-          int col = (idx % VEC_PER_ROW) * VEC;
-          *reinterpret_cast<int4*>(&dst[row * COLS + col]) =
-          *reinterpret_cast<const int4*>(&src[row * ld + col]);
-      }
-}
-
-
 template <class Tr>
 __global__ void v5n3_vectorize(const typename Tr::Elem* __restrict__ A,
-  const typename Tr::Elem* __restrict__ B,
-  float* __restrict__ C,
-  int M, int N, int K, float alpha, float beta) {
-    
+                                const typename Tr::Elem* __restrict__ B,
+                                float* __restrict__ C,
+                                int M, int N, int K, float alpha, float beta) {
+
     __shared__ __align__(32) typename Tr::Elem As[BM * BK];
     __shared__ __align__(32) typename Tr::Elem Bs[BK * BN];
     using T = typename Tr::Elem;
-    
+
     const uint tid = threadIdx.x;
     const uint warpId = tid / 32;
     const uint warpM = warpId / WARPS_N;
@@ -70,7 +54,7 @@ __global__ void v5n3_vectorize(const typename Tr::Elem* __restrict__ A,
             wmma::fill_fragment(acc[m][n], 0.0f);
 
     for (int tileK = 0; tileK < K; tileK += BK) {
-        
+
         loadTile_vec4<T, BM, BK, NUM_THREADS>(A, As, K, tid);
         loadTile_vec4<T, BK, BN, NUM_THREADS>(B, Bs, N, tid);
 
