@@ -12,7 +12,7 @@
 //     mode, not a storage type), fed pre-rounded FP32 data (round_to_tf32).
 //   - BF16 kernels get their own signature: inputs are __nv_bfloat16*.
 //
-// Tables list the tensor-core kernels (v5n1..v5n4 implemented, v5n5..v5s, v5m stubs); the cuBLAS baselines live
+// Tables list the tensor-core kernels (v5n1..v5n5 implemented, v5n6..v5s, v5m stubs); the cuBLAS baselines live
 // in bench_tc.cu. To add a row, declare its launcher below and add
 // {"name", launcher} to the matching table.
 using BfLauncher = bool (*)(int M, int N, int K, float alpha, float beta,

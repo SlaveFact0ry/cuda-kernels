@@ -64,3 +64,20 @@ __device__ void loadTile_async(const T* __restrict__ src, T* __restrict__ dst, i
     sizeof(float4));
     }
 }
+
+template <class T, int ROWS, int COLS, int NUM_THREADS, int SMEM_PAD>
+__device__ void loadTile_async_padding(const T* __restrict__ src, T* __restrict__ dst, int ld, uint tid) {
+    constexpr int VEC = 16/sizeof(T);
+    constexpr int VEC_PER_ROW = COLS / VEC;
+    constexpr int TOTAL_VEC   = ROWS * VEC_PER_ROW;
+    static_assert(COLS % VEC == 0, "COLS must be a multiple of the vector width");
+    #pragma unroll
+    for (int idx = tid; idx < TOTAL_VEC; idx += NUM_THREADS){
+        int row = idx / VEC_PER_ROW;
+        int col = (idx % VEC_PER_ROW) * VEC;
+    __pipeline_memcpy_async(
+    &dst[row * (COLS +SMEM_PAD) + col],
+        &src[row * ld + col],
+    sizeof(float4));
+    }
+}
