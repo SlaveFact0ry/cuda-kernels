@@ -51,6 +51,25 @@ Roofline plot: [`../docs/roofline.png`](../docs/roofline.png) (regenerate with
 not NCU-measured DRAM traffic).
 Per-stage analysis: [`../docs/gemm-notes.md`](../docs/gemm-notes.md).
 
+## Results (4096³, v5 tensor cores)
+
+`bench_tc`, 1395 MHz, 100 iterations. `%SoL` = GFLOP/s ÷ same-precision cuBLAS
+GFLOP/s; `xFP32` = GFLOP/s ÷ cuBLAS FP32 GFLOP/s. TF32 inputs are FP32 storage
+pre-rounded to TF32; BF16 accumulates in FP32. Rungs v5n4..v5n6, v5s, v5m are
+stubs and print `skip`.
+
+| version | prec | ms | GFLOP/s | %SoL | xFP32 |
+|---|---|--:|--:|--:|--:|
+| cublas_fp32 (SoL) | fp32 | 6.688 | 20549.0 | 100.0 | 1.00 |
+| cublas_tf32 (SoL) | tf32 | 5.364 | 25620.5 | 100.0 | 1.25 |
+| cublas_bf16 (SoL) | bf16 | 2.725 | 50433.3 | 100.0 | 2.45 |
+| v5n1 | tf32 | 14.446 | 9514.0 | 37.1 | 0.46 |
+| v5n2 | tf32 | 12.584 | 10921.8 | 42.6 | 0.53 |
+| v5n3 | tf32 | 14.369 | 9564.7 | 37.3 | 0.47 |
+| v5n1 | bf16 | 10.272 | 13380.3 | 26.5 | 0.65 |
+| v5n2 | bf16 | 9.542 | 14403.2 | 28.6 | 0.70 |
+| v5n3 | bf16 | 4.523 | 30383.6 | 60.2 | 1.48 |
+
 ## Optimization techniques by version
 
 Terse technique lineage per version; see [`optimizations.md`](optimizations.md) for an earlier copy and `## Results` above for perf numbers.
@@ -89,6 +108,12 @@ make bench-sizes     # 1024 / 2048 / 4096
 make profile KERNEL=naive_sgemm   # NCU on one kernel by name (default: naive_sgemm)
 make profile KERNEL=smem_sgemm
 make sanitize        # compute-sanitizer memcheck on v1-v3b at 1024^3
+
+make bench_tc                         # v5 tensor-core harness (TF32/BF16 vs cuBLAS)
+./bench_tc 4096 4096 4096 100
+make profile-tc                       # NCU on the cuBLAS fp32/tf32/bf16 kernels, writes docs/ncu/
+make micro-tc && ./micro/tc_ceiling   # tensor-pipe ceiling microbenchmark
+make profile-micro-tc                 # NCU on each tc_ceiling variant
 ```
 
 v1 handles arbitrary shapes. v2+ kernels require tile-multiple shapes; the
@@ -154,25 +179,41 @@ mismatch be told apart from a clock-drift mismatch instead of guessed at.
    - **v4h** A transposed + B via cp.async; **v4i** v4g2 + B cp.async; **v4j** v4g3 + B cp.async.
    - **v4k** v4g3 with an 8×16 register tile: FAILED, 209 reg/thread halves warps per scheduler.
    - **v4g2b** v4g2 + `#pragma unroll` on the BK loop: best, 96.0% of cuBLAS.
-6. **v5 WMMA tensor cores** — fp16 (16×16×16) / tf32 (16×16×8), fp32 accumulate;
-   lifts the compute roof to ~142 TFLOP/s, flipping the limiter back to feeding
-   the cores. Strongest variant = cp.async-fed WMMA.
+6. **v5 tensor cores (TF32 / BF16, FP32 accumulate)** — WMMA kernels in `bench_tc`,
+   each verified and timed against the same-precision cuBLAS. Track N replays
+   the FP32 ladder one rung at a time:
+   - **v5n1** one warp per 16×16 C tile, A/B straight from global.
+   - **v5n2** 64×64×16 block tile in smem, 16 warps, one fragment each.
+   - **v5n3** 128×128 block, 8 warps, warp tile 64×32 (4×2 fragments), 16 B global→smem loads.
+   - **v5n4** smem row padding. *(stub)*
+   - **v5n5** register double buffer. *(stub)*
+   - **v5n6** cp.async. *(stub)*
+   - **v5s** v4g2p frame + WMMA; **v5m** `ldmatrix` + `mma.sync` instead of WMMA. *(stubs)*
 
 ## Layout
 
 ```
-include/   gemm.h (version registry)   [common.cuh is shared at ../common]
-src/       v0_cublas + v1..v5 kernels
-driver/    bench.cu — verify + time each version vs cuBLAS
+include/   gemm.h, gemm_tc.h (launcher tables), tc_traits.cuh (WMMA precision traits),
+           helpers.cuh (smem tile loaders)   [common.cuh is shared at ../common]
+src/       v0_cublas + v1..v4 FP32 kernels, v5n* / v5s / v5m tensor-core kernels
+driver/    bench.cu (FP32 ladder), bench_tc.cu (v5 TF32/BF16) — verify + time vs cuBLAS
+micro/     tc_ceiling.cu — tensor-pipe ceiling microbenchmark
 scripts/   roofline.py
+docs/ncu/  NCU output (.ncu-rep, gitignored); docs/tc/ local notes (gitignored)
+ncu-*.md   NCU analyses (issue throughput, metrics table)
 results/   generated plots (gitignored)
 ```
 
 ## Hardware / peak figures
 
-RTX 3090, `sm_86`: ~35.6 TFLOP/s fp32, ~142 TFLOP/s fp16 (tensor core), ~936
-GB/s. **Verify these for your card** and update `scripts/roofline.py`. The fp32
-ridge point (AI ≈ peak/BW ≈ 38 FLOP/byte) sits higher than on Turing, because
+RTX 3090, `sm_86`, 82 SM. Theoretical peaks at the pinned 1395 MHz SM clock:
+fp32 82 × 128 × 2 × 1.395 GHz ≈ 29.3 TFLOP/s; tensor cores with FP32 accumulate
+29.3 TFLOP/s (TF32) and 58.6 TFLOP/s (BF16); 117.1 TFLOP/s with FP16 accumulate
+(ceilings measured by `micro/tc_ceiling`, commit c81a498: GA102 issues FP32-accumulate
+MMA at half the FP16-accumulate rate, TF32 at a quarter of it). Boost-clock
+datasheet figures: ~35.6 TFLOP/s fp32, ~142 TFLOP/s fp16 tensor. Memory bandwidth
+~936 GB/s. The fp32
+ridge point at boost clock (AI ≈ peak/BW ≈ 38 FLOP/byte) sits higher than on Turing, because
 Ampere's fp32 throughput grew more than its bandwidth — so square fp32 GEMM
 needs a larger N before it becomes compute-bound. That shift is itself part of
 the story.
