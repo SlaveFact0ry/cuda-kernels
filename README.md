@@ -15,7 +15,7 @@ closing the gap rung by rung.
 
 | chapter | scope | status |
 |---------|-------|--------|
-| [gemm/](gemm/) | naive → smem → register tile → cp.async pipeline → WMMA | v1–v3b landed; v4–v5 stubs |
+| [gemm/](gemm/) | naive → smem → register tile → cp.async pipeline → WMMA | v1–v4 landed, best v4g2b 96.0% of cuBLAS; v5 TF32/BF16 ladder in progress (v5n1–v5n3) |
 | [flash-attn/](flash-attn/) | FlashAttention-2 kernel + profile, sm_86 | planned |
 | [kv-cache/](kv-cache/) | KV cache + speculative-decoding profiling | planned |
 
@@ -35,12 +35,9 @@ CUDA toolkit (nvcc + cuBLAS), **Nsight Compute 2024.1.1**, **Nsight Systems
 flag, not baked into any name: `make ARCH=sm_xx`. The analysis is written for
 Ampere, where the full toolbox (async copy + tensor cores) is available.
 
-The 3090 doubles as the display GPU, so boost clocks drift with thermal/desktop
-load. `%SoL` figures are relatively stable (same-session ratio to the cuBLAS
-run), but absolute GFLOP/s numbers are **not** clock-locked -- treat them as
-indicative, not reproducible bit-for-bit. Lock clocks
-(`sudo nvidia-smi -lgc <base_clock>`) before measurements that need to compare
-precisely across sessions.
+The 3090 doubles as the display GPU, so unpinned boost clocks drift with
+thermal/desktop load. Numbers are measured with the SM clock pinned at 1395 MHz;
+see Measurement conditions in [`gemm/README.md`](gemm/README.md).
 
 ## Layout
 
