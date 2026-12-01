@@ -55,16 +55,17 @@ Per-stage analysis: [`../docs/gemm-notes.md`](../docs/gemm-notes.md).
 
 `bench_tc`, 1395 MHz, 100 iterations. `%SoL` = GFLOP/s ÷ same-precision cuBLAS
 GFLOP/s; `xFP32` = GFLOP/s ÷ cuBLAS FP32 GFLOP/s. BF16 accumulates in FP32.
-Rungs v5n5, v5n6, v5s, v5m are stubs and print `skip`.
+Rungs v5n6, v5s, v5m are stubs and print `skip`.
 
 | version | prec | ms | GFLOP/s | %SoL | xFP32 |
 |---|---|--:|--:|--:|--:|
-| cublas_fp32 (SoL) | fp32 | 6.689 | 20548.1 | 100.0 | 1.00 |
-| cublas_bf16 (SoL) | bf16 | 2.726 | 50426.9 | 100.0 | 2.45 |
-| v5n1 | bf16 | 10.275 | 13375.9 | 26.5 | 0.65 |
-| v5n2 | bf16 | 9.542 | 14403.7 | 28.6 | 0.70 |
-| v5n3 | bf16 | 4.519 | 30411.4 | 60.3 | 1.48 |
-| v5n4 | bf16 | 4.105 | 33484.5 | 66.4 | 1.63 |
+| cublas_fp32 (SoL) | fp32 | 6.688 | 20549.3 | 100.0 | 1.00 |
+| cublas_bf16 (SoL) | bf16 | 2.725 | 50429.7 | 100.0 | 2.45 |
+| v5n1 | bf16 | 10.268 | 13385.4 | 26.5 | 0.65 |
+| v5n2 | bf16 | 9.542 | 14403.9 | 28.6 | 0.70 |
+| v5n3 | bf16 | 4.518 | 30418.9 | 60.3 | 1.48 |
+| v5n4 | bf16 | 4.104 | 33485.7 | 66.4 | 1.63 |
+| v5n5 | bf16 | 3.443 | 39920.8 | 79.2 | 1.94 |
 
 ## Optimization techniques by version
 
@@ -182,7 +183,7 @@ mismatch be told apart from a clock-drift mismatch instead of guessed at.
    - **v5n2** 64×64×16 block tile in smem, 16 warps, one fragment each.
    - **v5n3** 128×128 block, 8 warps, warp tile 64×32 (4×2 fragments), 16 B global→smem loads.
    - **v5n4** global→smem tile loads via cp.async (16 B), single buffer.
-   - **v5n5** smem row padding. *(stub)*
+   - **v5n5** smem row padding on As/Bs (8 elements per row).
    - **v5n6** multi-stage cp.async pipeline. *(stub)*
    - **v5s** v4g2p frame + WMMA; **v5m** `ldmatrix` + `mma.sync` instead of WMMA. *(stubs)*
 
